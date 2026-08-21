@@ -1,6 +1,6 @@
 use std::{
     collections::{BTreeSet, HashMap},
-    io::{IsTerminal, stdin},
+    io::{self, IsTerminal, stdin},
     num::{NonZeroU32, NonZeroUsize},
     path::PathBuf,
 };
@@ -8,7 +8,7 @@ use std::{
 use anstream::println;
 use camino::{Utf8Path, Utf8PathBuf};
 use clap::Parser;
-use color_eyre::eyre::{Error, Result, bail};
+use color_eyre::eyre::{Error, Result, bail, ensure};
 use futures_util::TryFutureExt;
 use indicatif::ProgressBar;
 use itertools::Itertools;
@@ -23,8 +23,8 @@ use winget_types::{
 };
 
 use crate::{
-    commands::utils::{SPINNER_TICK_RATE, SubmitOption},
-    download::Downloader,
+    commands::utils::{SPINNER_TICK_RATE, SubmitOption, is_valid_file},
+    download::{DownloadedFile, Downloader, Downloads},
     environment::CI,
     github::{
         GITHUB_HOST, GitHubError,
@@ -59,6 +59,10 @@ pub struct UpdateVersion {
         help = fl!("arg-urls"),
     )]
     urls: Vec<Url>,
+
+    /// The list of local files to use instead of downloading the urls
+    #[arg(short, long, num_args = 1.., requires = "urls", value_parser = is_valid_file, value_hint = clap::ValueHint::FilePath)]
+    files: Vec<Utf8PathBuf>,
 
     #[arg(
         long,
@@ -127,6 +131,15 @@ pub struct UpdateVersion {
 
 impl UpdateVersion {
     pub async fn run(mut self) -> Result<()> {
+        if !self.files.is_empty() {
+            ensure!(
+                self.urls.len() == self.files.len(),
+                "Number of URLs ({}) must match number of files ({})",
+                self.urls.len(),
+                self.files.len()
+            );
+        }
+
         let token_manager = TokenManager::handle(self.token.take()).await?;
         let github = GitHub::new(&token_manager)?;
 
@@ -152,10 +165,22 @@ impl UpdateVersion {
             .resolve_replace_version(package.versions(), package.latest_version())?
             .cloned();
 
-        let downloader = Downloader::new_with_concurrent(self.concurrent_downloads)?;
         let (mut github_values, mut files) = try_join!(
             self.fetch_github_values(&github).map_err(Error::new),
-            downloader.download(self.urls.iter().cloned()),
+            async {
+                if self.files.is_empty() {
+                    let downloader = Downloader::new_with_concurrent(self.concurrent_downloads)?;
+                    downloader.download(self.urls.iter().cloned()).await
+                } else {
+                    self.files
+                        .iter()
+                        .zip(self.urls.iter().cloned())
+                        .map(|(path, url)| DownloadedFile::from_local(path, url))
+                        .collect::<io::Result<Vec<_>>>()
+                        .map(Downloads::new)
+                        .map_err(Error::new)
+                }
+            },
         )?;
 
         let manifests = package.manifests_mut().unwrap();
