@@ -50,6 +50,7 @@ secrecy.workspace = true
 serde.workspace = true
 serde-saphyr.workspace = true
 serde_json.workspace = true
+serini = "0.2.2"
 sevenz-rust2 = { version = "0.25.0", default-features = false, features = ["aes256", "bzip2", "ppmd"] }
 sha2.workspace = true
 strsim.workspace = true
