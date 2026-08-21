@@ -1,13 +1,13 @@
 mod downloader;
 mod downloads;
-mod file;
+pub(crate) mod file;
 mod pre_download;
 
 use std::fmt;
 
 pub use downloader::{ContentTypeError, DownloadProgress, DownloadStatusError, Downloader};
 pub use downloads::Downloads;
-pub use file::DownloadedFile;
+pub use file::{DownloadedFile, sha256_digest};
 use jiff::{civil::Date, fmt::rfc2822};
 pub use pre_download::PreDownload;
 use reqwest::{Response, header::LAST_MODIFIED};
@@ -30,6 +30,16 @@ impl Download {
             url,
             file_name,
             response: Some(response),
+        }
+    }
+
+    /// Creates a new [`Download`] for a file that is already on disk and so has no [`Response`].
+    #[inline]
+    pub const fn from_local(url: Url, file_name: String) -> Self {
+        Self {
+            url,
+            file_name,
+            response: None,
         }
     }
 
