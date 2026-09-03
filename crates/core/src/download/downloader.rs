@@ -49,6 +49,8 @@ impl Downloader {
 
     const OCTET_STREAM: &'static str = "octet-stream";
 
+    const TEXT_PLAIN: &'static str = "text/plain";
+
     /// Creates a downloader with the specified maximum number of concurrent downloads.
     pub fn new_with_concurrent(concurrent_downloads: NonZeroUsize) -> reqwest::Result<Self> {
         Ok(Self {
@@ -122,6 +124,9 @@ impl Downloader {
                     .as_bytes()
                     .starts_with(Self::APPLICATION.as_bytes())
                 && !content_type.as_bytes().starts_with(Self::FONT.as_bytes())
+                && !content_type
+                    .as_bytes()
+                    .starts_with(Self::TEXT_PLAIN.as_bytes())
         }) {
             return Err(ContentTypeError::new(download.clone(), content_types));
         }
@@ -288,7 +293,8 @@ mod tests {
     use reqwest::header::HeaderValue;
     use rstest::rstest;
 
-    use super::{ContentTypeError, PreDownload};
+    use super::*;
+    use crate::manifests::Url;
 
     #[rstest]
     #[case(&["text/html"], r#""text/html""#)]
@@ -308,6 +314,29 @@ mod tests {
         assert!(
             message.contains(&format!(" was {expected} but ")),
             "{message}"
+        );
+    }
+
+    #[rstest]
+    #[case::missing(&[], true)]
+    #[case::application(&["application/octet-stream"], true)]
+    #[case::binary_octet_stream(&["binary/octet-stream"], true)]
+    #[case::text_plain(&["text/plain"], true)]
+    #[case::text_plain_with_charset(&["text/plain; charset=UTF-8"], true)]
+    #[case::font(&["font/woff2"], true)]
+    #[case::non_application(&["text/html"], false)]
+    #[case::one_valid(&["text/html", "application/octet-stream"], true)]
+    fn checks_content_types(#[case] content_types: &[&str], #[case] expected: bool) {
+        let download =
+            PreDownload::new("https://example.com/installer.exe".parse::<Url>().unwrap());
+        let mut headers = HeaderMap::new();
+        for content_type in content_types {
+            headers.append(CONTENT_TYPE, content_type.parse().unwrap());
+        }
+
+        assert_eq!(
+            Downloader::check_content_types(&download, headers.get_all(CONTENT_TYPE)).is_ok(),
+            expected
         );
     }
 }
