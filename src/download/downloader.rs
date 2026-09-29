@@ -325,7 +325,8 @@ mod tests {
     use reqwest::header::HeaderValue;
     use rstest::rstest;
 
-    use super::{ContentTypeError, PreDownload};
+    use super::*;
+    use crate::manifests::Url;
 
     #[rstest]
     #[case(&["text/html"], r#""text/html""#)]
@@ -347,14 +348,6 @@ mod tests {
             "{message}"
         );
     }
-}
-
-#[cfg(test)]
-mod tests {
-    use rstest::rstest;
-
-    use super::*;
-    use crate::manifests::Url;
 
     #[rstest]
     #[case::missing(&[], true)]
