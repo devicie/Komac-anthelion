@@ -132,6 +132,7 @@ impl Nsis {
             && has_arm64_payload(state.entries(), |offset| {
                 state.get_string(offset).into_string_lossy()
             });
+        state.is_64_bit = architecture.is_64_bit();
         state.mock_caller.configure(
             architecture,
             state.str_block.starts_with(b"\0\0"),

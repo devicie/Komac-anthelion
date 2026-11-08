@@ -71,6 +71,9 @@ pub struct NsisState<'data> {
     pub status_up_hack: I32<LE>,
     pub mock_caller: MockCaller,
     pub unmodeled_plugin_called: bool,
+    /// Whether the installer runs as a 64-bit process, which reads shell folders from the 64-bit
+    /// registry view.
+    pub is_64_bit: bool,
     version: NsisVersion,
     string_version: NsisVersion,
     string_cache: RefCell<StringCache<'data>>,
@@ -104,6 +107,7 @@ impl<'data> NsisState<'data> {
             status_up_hack: I32::ZERO,
             mock_caller: MockCaller::new(),
             unmodeled_plugin_called: false,
+            is_64_bit: false,
             version: NsisVersion::default(),
             string_version: NsisVersion::default(),
             string_cache: RefCell::new(HashMap::new()),
@@ -832,6 +836,7 @@ mod tests {
             status_up_hack: I32::ZERO,
             mock_caller: MockCaller::new(),
             unmodeled_plugin_called: false,
+            is_64_bit: false,
             version: NsisVersion::v3(),
             string_version: NsisVersion::v3(),
             string_cache: RefCell::new(HashMap::new()),
