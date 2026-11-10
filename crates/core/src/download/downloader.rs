@@ -1,7 +1,7 @@
 use std::{fmt, num::NonZeroUsize};
 
 use camino::Utf8Path;
-use color_eyre::Result;
+use color_eyre::{Result, eyre::bail};
 use futures_util::{StreamExt, TryFutureExt, TryStreamExt, stream};
 use itertools::Itertools;
 use reqwest::{
@@ -13,7 +13,9 @@ use thiserror::Error;
 use tokio::io::{AsyncWriteExt, BufWriter};
 use winget_types::Sha256String;
 
-use super::{Download, DownloadedFile, Downloads, PreDownload, file};
+use super::{
+    Download, DownloadedFile, Downloads, PreDownload, file, pre_download::is_empty_response,
+};
 use crate::{analysis::installers::msix_family::app_installer::AppInstaller, manifests::Url};
 
 /// Progress reported for a download after its response headers have been received.
@@ -147,6 +149,10 @@ impl Downloader {
                 status: error.status().unwrap(),
             }
             .into());
+        }
+
+        if is_empty_response(&response) {
+            bail!("{} returned an empty response", response.url().as_str());
         }
 
         Self::check_content_types(&download, response.headers().get_all(CONTENT_TYPE))?;
