@@ -14,8 +14,10 @@ if (Get-ChildItem -LiteralPath $env:GITHUB_WORKSPACE -Force | Select-Object -Fir
 
 # D: is already excluded from Defender scanning on the Windows Arm runner image.
 # Select only an unused local disk; disk numbers can vary between runner hosts.
+# Some runner images already use D:, so build on the runner's own disk there instead of failing.
 if (Get-PSDrive -Name D -ErrorAction SilentlyContinue) {
-    throw 'D: is already in use; cannot configure the NVMe Dev Drive.'
+    Write-Warning 'D: is already in use; building without an NVMe Dev Drive.'
+    exit 0
 }
 
 $disks = @(Get-Disk | Where-Object {
@@ -29,7 +31,8 @@ $disks = @(Get-Disk | Where-Object {
 
 if ($disks.Count -ne 1) {
     Get-Disk | Format-Table Number, FriendlyName, BusType, PartitionStyle, Size
-    throw "Expected one unused NVMe disk; found $($disks.Count)."
+    Write-Warning "Expected one unused NVMe disk; found $($disks.Count). Building without an NVMe Dev Drive."
+    exit 0
 }
 
 $disk = $disks[0]
